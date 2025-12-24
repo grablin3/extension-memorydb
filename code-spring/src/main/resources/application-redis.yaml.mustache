@@ -1,0 +1,27 @@
+# Redis configuration added by extension-redis
+# Credentials fetched from AWS Secrets Manager at runtime via init.sh
+spring:
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      ssl:
+        enabled: ${REDIS_SSL_ENABLED:true}
+      timeout: 5000
+      lettuce:
+        pool:
+          max-active: 16
+          max-idle: 8
+          min-idle: 2
+          max-wait: 5000ms
+  cache:
+    type: redis
+    redis:
+      time-to-live: 3600000
+      cache-null-values: false
+
+logging:
+  level:
+    io.lettuce: ERROR
+    org.springframework.data.redis: ERROR

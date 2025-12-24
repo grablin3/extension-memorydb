@@ -1,0 +1,17 @@
+# MemoryDB Outputs
+# Added by extension-memorydb
+
+output "memorydb_cluster_endpoint" {
+  description = "MemoryDB cluster endpoint"
+  value       = aws_memorydb_cluster.cache.cluster_endpoint[0].address
+}
+
+output "memorydb_cluster_port" {
+  description = "MemoryDB cluster port"
+  value       = aws_memorydb_cluster.cache.cluster_endpoint[0].port
+}
+
+output "redis_secret_arn" {
+  description = "ARN of Redis credentials secret in Secrets Manager"
+  value       = aws_secretsmanager_secret.redis.arn
+}

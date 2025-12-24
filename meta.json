@@ -1,0 +1,114 @@
+{
+  "version": "3.0.0",
+  "metadata": {
+    "id": "extension-memorydb",
+    "name": "AWS MemoryDB Cache",
+    "kind": "extension",
+    "type": "cache",
+    "layers": [
+      "backend",
+      "ops"
+    ],
+    "description": "AWS MemoryDB (Redis-compatible) caching with Terraform-managed infrastructure",
+    "version": "1.0.0",
+    "author": "Genesis Team",
+    "tags": [
+      "cache",
+      "redis",
+      "memorydb",
+      "aws"
+    ],
+    "providers": [
+      "aws"
+    ],
+    "compatibleWith": [
+      "spring",
+      "drf"
+    ],
+    "requires": [
+      "aws",
+      "github"
+    ],
+    "springProfiles": [
+      "redis"
+    ],
+    "providesFragments": {
+      "cache-provider": {
+        "mode": "conflict",
+        "notes": "Provides Redis-compatible caching via AWS MemoryDB"
+      },
+      "terraform-memorydb": {
+        "mode": "append",
+        "notes": "Adds MemoryDB cluster resources to provider-aws Terraform"
+      },
+      "terraform-memorydb-variables": {
+        "mode": "append",
+        "notes": "Adds MemoryDB variables to provider-aws Terraform"
+      },
+      "terraform-memorydb-outputs": {
+        "mode": "append",
+        "notes": "Adds MemoryDB outputs to provider-aws Terraform"
+      },
+      "docker-compose-redis": {
+        "mode": "append",
+        "notes": "Adds local Redis service for development"
+      }
+    },
+    "onConflict": {
+      "message": "Choose only one cache provider (extension-redis or extension-memorydb)"
+    }
+  },
+  "scaffoldConfigTemplate": [
+    {
+      "key": "memorydbNodeType",
+      "label": "MemoryDB Node Type",
+      "type": "select",
+      "options": ["db.t4g.small", "db.t4g.medium", "db.r6g.large", "db.r6g.xlarge"],
+      "optionNotes": {
+        "db.t4g.small": { "notes": "2 vCPU, 1.37 GB - Dev/small prod (~$22/mo)" },
+        "db.t4g.medium": { "notes": "2 vCPU, 3.09 GB - Medium workloads (~$44/mo)" },
+        "db.r6g.large": { "notes": "2 vCPU, 13.07 GB - Production (~$130/mo)" },
+        "db.r6g.xlarge": { "notes": "4 vCPU, 26.32 GB - High memory (~$260/mo)" }
+      },
+      "default": "db.t4g.small",
+      "required": true,
+      "description": "MemoryDB instance size",
+      "category": "infrastructure"
+    },
+    {
+      "key": "memorydbHighAvailability",
+      "label": "High Availability",
+      "type": "boolean",
+      "default": false,
+      "required": false,
+      "description": "Enable replica for failover (doubles cost)",
+      "category": "infrastructure"
+    }
+  ],
+  "dependencies": {
+    "gradle": [
+      "implementation 'org.springframework.boot:spring-boot-starter-data-redis'",
+      "implementation 'org.springframework.boot:spring-boot-starter-cache'",
+      "implementation 'io.lettuce:lettuce-core'"
+    ],
+    "maven": [
+      "<dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-data-redis</artifactId></dependency>",
+      "<dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-cache</artifactId></dependency>",
+      "<dependency><groupId>io.lettuce</groupId><artifactId>lettuce-core</artifactId></dependency>"
+    ],
+    "pip": [
+      "django-redis==5.4.0",
+      "redis==5.0.1"
+    ]
+  },
+  "generation": {
+    "files": {
+      "remove": []
+    },
+    "layers": {
+      "backend": {},
+      "ops": {}
+    }
+  },
+  "runtimeConfigTemplate": []
+}

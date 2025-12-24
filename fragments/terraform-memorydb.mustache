@@ -1,0 +1,133 @@
+# MemoryDB (Redis-compatible) Cache Cluster
+# Added by extension-memorydb
+
+# MemoryDB Subnet Group (uses existing VPC subnets)
+resource "aws_memorydb_subnet_group" "cache" {
+  name       = "${local.project_name}-${var.environment}-memorydb-subnet"
+  subnet_ids = aws_subnet.private[*].id
+
+  tags = merge(local.common_tags, {
+    Name = "${local.project_name}-${var.environment}-memorydb-subnet"
+  })
+}
+
+# MemoryDB Security Group
+resource "aws_security_group" "memorydb" {
+  name        = "${local.project_name}-${var.environment}-memorydb-sg"
+  description = "Security group for MemoryDB cluster"
+  vpc_id      = aws_vpc.main.id
+
+  ingress {
+    from_port       = 6379
+    to_port         = 6379
+    protocol        = "tcp"
+    security_groups = [aws_security_group.app.id]
+    description     = "Allow Redis from application servers"
+  }
+
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  tags = merge(local.common_tags, {
+    Name = "${local.project_name}-${var.environment}-memorydb-sg"
+  })
+}
+
+# MemoryDB Parameter Group
+resource "aws_memorydb_parameter_group" "cache" {
+  name   = "${local.project_name}-${var.environment}-memorydb-params"
+  family = "memorydb_redis7"
+
+  parameter {
+    name  = "activedefrag"
+    value = "yes"
+  }
+
+  tags = merge(local.common_tags, {
+    Name = "${local.project_name}-${var.environment}-memorydb-params"
+  })
+}
+
+# Generate random password for MemoryDB
+resource "random_password" "memorydb_password" {
+  length           = 32
+  special          = true
+  override_special = "!#$%&*+-=?^_"
+}
+
+# MemoryDB User
+resource "aws_memorydb_user" "app" {
+  user_name     = "${replace(local.project_name, "-", "")}app"
+  access_string = "on ~* &* +@all"
+
+  authentication_mode {
+    type      = "password"
+    passwords = [random_password.memorydb_password.result]
+  }
+
+  tags = merge(local.common_tags, {
+    Name = "${local.project_name}-${var.environment}-memorydb-user"
+  })
+}
+
+# MemoryDB ACL
+resource "aws_memorydb_acl" "cache" {
+  name       = "${local.project_name}-${var.environment}-acl"
+  user_names = [aws_memorydb_user.app.user_name]
+
+  tags = merge(local.common_tags, {
+    Name = "${local.project_name}-${var.environment}-memorydb-acl"
+  })
+}
+
+# MemoryDB Cluster
+resource "aws_memorydb_cluster" "cache" {
+  name                   = "${local.project_name}-${var.environment}-cache"
+  node_type              = var.memorydb_node_type
+  num_shards             = 1
+  num_replicas_per_shard = var.memorydb_high_availability ? 1 : 0
+
+  acl_name               = aws_memorydb_acl.cache.name
+  subnet_group_name      = aws_memorydb_subnet_group.cache.name
+  security_group_ids     = [aws_security_group.memorydb.id]
+  parameter_group_name   = aws_memorydb_parameter_group.cache.name
+
+  tls_enabled    = true
+  engine_version = "7.1"
+
+  snapshot_retention_limit = var.environment == "production" ? 7 : 1
+  snapshot_window          = "03:00-04:00"
+  maintenance_window       = "sun:04:00-sun:05:00"
+
+  auto_minor_version_upgrade = true
+
+  tags = merge(local.common_tags, {
+    Name = "${local.project_name}-${var.environment}-memorydb"
+  })
+}
+
+# Store Redis credentials in AWS Secrets Manager
+resource "aws_secretsmanager_secret" "redis" {
+  name        = "${local.project_name}/redis"
+  description = "Redis credentials for ${local.project_name} (MemoryDB)"
+
+  tags = merge(local.common_tags, {
+    Name      = "${local.project_name}-redis-secret"
+    ManagedBy = "extension-memorydb"
+  })
+}
+
+resource "aws_secretsmanager_secret_version" "redis" {
+  secret_id = aws_secretsmanager_secret.redis.id
+  secret_string = jsonencode({
+    REDIS_URL          = "rediss://${aws_memorydb_user.app.user_name}:${random_password.memorydb_password.result}@${aws_memorydb_cluster.cache.cluster_endpoint[0].address}:${aws_memorydb_cluster.cache.cluster_endpoint[0].port}"
+    REDIS_HOST         = aws_memorydb_cluster.cache.cluster_endpoint[0].address
+    REDIS_PORT         = tostring(aws_memorydb_cluster.cache.cluster_endpoint[0].port)
+    REDIS_PASSWORD     = random_password.memorydb_password.result
+    REDIS_SSL_ENABLED  = "true"
+  })
+}

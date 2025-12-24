@@ -1,0 +1,14 @@
+# MemoryDB Variables
+# Added by extension-memorydb
+
+variable "memorydb_node_type" {
+  description = "MemoryDB node type"
+  type        = string
+  default     = "{{memorydbNodeType}}"
+}
+
+variable "memorydb_high_availability" {
+  description = "Enable MemoryDB high availability (adds replica)"
+  type        = bool
+  default     = {{#memorydbHighAvailability}}true{{/memorydbHighAvailability}}{{^memorydbHighAvailability}}false{{/memorydbHighAvailability}}
+}

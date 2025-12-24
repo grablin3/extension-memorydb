@@ -1,0 +1,47 @@
+"""
+Redis cache configuration for {{{projectName}}} project.
+Added by extension-redis - environment-agnostic Redis config.
+
+Credentials fetched from AWS Secrets Manager at runtime via init.sh
+
+Import this in your settings file:
+    from .redis import CACHES
+"""
+
+import os
+
+# Redis configuration - uses environment variables set by init.sh from AWS Secrets Manager
+REDIS_HOST = os.environ.get('REDIS_HOST', 'localhost')
+REDIS_PORT = os.environ.get('REDIS_PORT', '6379')
+REDIS_PASSWORD = os.environ.get('REDIS_PASSWORD', '')
+REDIS_SSL = os.environ.get('REDIS_SSL_ENABLED', 'true').lower() == 'true'
+
+# Build Redis URL
+if REDIS_PASSWORD:
+    REDIS_URL = f"rediss://:{REDIS_PASSWORD}@{REDIS_HOST}:{REDIS_PORT}/0" if REDIS_SSL else f"redis://:{REDIS_PASSWORD}@{REDIS_HOST}:{REDIS_PORT}/0"
+else:
+    REDIS_URL = f"rediss://{REDIS_HOST}:{REDIS_PORT}/0" if REDIS_SSL else f"redis://{REDIS_HOST}:{REDIS_PORT}/0"
+
+# Django cache configuration using django-redis
+CACHES = {
+    'default': {
+        'BACKEND': 'django_redis.cache.RedisCache',
+        'LOCATION': os.environ.get('REDIS_URL', REDIS_URL),
+        'OPTIONS': {
+            'CLIENT_CLASS': 'django_redis.client.DefaultClient',
+            'SOCKET_CONNECT_TIMEOUT': 5,
+            'SOCKET_TIMEOUT': 5,
+            'CONNECTION_POOL_KWARGS': {
+                'max_connections': 16,
+                'retry_on_timeout': True
+            },
+            'COMPRESSOR': 'django_redis.compressors.zlib.ZlibCompressor',
+        },
+        'KEY_PREFIX': '{{{projectName}}}',
+        'TIMEOUT': 3600,
+    }
+}
+
+# Session backend using Redis (optional - uncomment if needed)
+# SESSION_ENGINE = 'django.contrib.sessions.backends.cache'
+# SESSION_CACHE_ALIAS = 'default'
